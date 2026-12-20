@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bank Customer Transaction Analysis</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{color-scheme:dark;--ink:#eef2ff;--mute:#b4bedb;--a:#5eead4;--glass:rgba(255,255,255,.07);--line:rgba(255,255,255,.16)}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;font:16px/1.6 "Segoe UI",system-ui,sans-serif;color:var(--ink);background:radial-gradient(circle at 10% 0,#1d4e68,transparent 45%),radial-gradient(circle at 95% 30%,#3b2a6e,transparent 45%),#090d1a fixed}
+nav{position:sticky;top:0;z-index:2;display:flex;gap:8px;flex-wrap:wrap;padding:10px 16px;background:rgba(9,13,26,.7);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+main{max-width:1150px;margin:auto;padding:16px}h1{font-size:clamp(1.7rem,4vw,2.6rem);margin:16px 0 0}
+section{scroll-margin-top:70px}p.sub{color:var(--mute);margin-top:0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:16px}.wide{grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr))}
+.glass{background:var(--glass);border:1px solid var(--line);border-radius:18px;padding:18px;backdrop-filter:blur(18px);box-shadow:0 10px 30px rgba(0,0,0,.3)}
+.kpi{transition:transform .2s}.kpi:hover{transform:translateY(-4px)}.kpi b{display:block;font-size:1.9rem;color:var(--a)}
+a,button,input{font:inherit}.btn{display:inline-block;color:var(--ink);background:var(--glass);border:1px solid var(--line);border-radius:10px;padding:6px 14px;text-decoration:none;cursor:pointer}
+.btn:hover,.btn[aria-selected=true]{background:var(--a);color:#06201c}:focus-visible{outline:3px solid #fde047;outline-offset:2px}
+input{width:100%;padding:8px 12px;margin:12px 0;border-radius:10px;border:1px solid var(--line);background:#111831;color:var(--ink)}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse}th,td{padding:9px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th button{background:none;border:0;color:var(--a);font-weight:700;cursor:pointer;padding:0}
+img{width:100%;background:#fff;border-radius:10px}pre{white-space:pre-wrap;color:var(--mute)}.tabs{display:flex;gap:8px;flex-wrap:wrap}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style></head><body>
+<nav aria-label="Sections"><a class="btn" href="#overview">Overview</a><a class="btn" href="#live">Interactive charts</a><a class="btn" href="#static">Python charts</a><a class="btn" href="#sql">SQL results</a><a class="btn" href="/download/data">Download cleaned data</a></nav>
+<main>
+<section id="overview"><h1>Bank customer transaction analysis</h1><p class="sub">Simulated card transactions from Kaggle, amounts in USD</p>
+<div class="grid">
+<div class="glass kpi">Transactions<b>{{ "{:,}".format(kpi.n) }}</b></div>
+<div class="glass kpi">Total spend<b>${{ "{:,.0f}".format(kpi.total) }}</b></div>
+<div class="glass kpi">Average amount<b>${{ "{:,.2f}".format(kpi.average) }}</b></div>
+<div class="glass kpi">Customers<b>{{ "{:,}".format(kpi.customers) }}</b></div>
+</div>
+<h2>Key insights</h2><div class="grid">
+<div class="glass"><b>{{ top.category }}</b> is the top category, with {{ "{:.1f}".format(100*top.total/kpi.total) }}% of total spend.</div>
+<div class="glass"><b>{{ peak.month }}</b> had the highest monthly spend: ${{ "{:,.0f}".format(peak.total) }}.</div>
+<div class="glass">The top customer spent <b>${{ "{:,.0f}".format(queries[1].rows[0].total) }}</b> in this sample.</div>
+</div></section>
+<section id="live"><h2>Interactive charts</h2><p class="sub">Hover or tap for exact values.</p><div class="grid wide">
+<div class="glass"><h3>Spend by category</h3><canvas id="c0" role="img" aria-label="Bar chart of spend by category. Values are in the SQL results table."></canvas><button class="btn" data-png="c0">Download PNG</button></div>
+<div class="glass"><h3>Monthly spend</h3><canvas id="c1" role="img" aria-label="Line chart of monthly spend. Values are in the SQL results table."></canvas><button class="btn" data-png="c1">Download PNG</button></div>
+</div></section>
+<section id="static"><h2>Python charts (Matplotlib and Seaborn)</h2><div class="grid wide">
+{% for c,t in [("category","Spend by category"),("monthly","Monthly spend"),("amounts","Transaction amounts"),("age","Category and age heatmap")] %}
+<figure class="glass" style="margin:0"><img src="/static/{{ c }}.png" alt="{{ t }} chart"><figcaption>{{ t }} <a class="btn" href="/static/{{ c }}.png" download>Download PNG</a></figcaption></figure>
+{% endfor %}</div></section>
+<section id="sql"><h2>SQL results</h2><div class="tabs" role="tablist">
+{% for q in queries %}<button class="btn" role="tab" aria-selected="{{ 'true' if loop.first else 'false' }}" aria-controls="p{{ loop.index0 }}">{{ q.title }}</button>{% endfor %}</div>
+{% for q in queries %}<div class="glass panel" id="p{{ loop.index0 }}" role="tabpanel" {% if not loop.first %}hidden{% endif %} style="margin-top:12px">
+<a class="btn" href="/download/query/{{ loop.index0 }}">Download CSV</a>
+<input type="search" placeholder="Filter rows" aria-label="Filter {{ q.title }}">
+<div class="scroll"><table><thead><tr>{% for k in q.rows[0] %}<th scope="col"><button>{{ k.replace('_',' ').title() }} ↕</button></th>{% endfor %}</tr></thead>
+<tbody>{% for r in q.rows %}<tr>{% for v in r.values() %}<td>{{ v }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
+<details><summary>Show SQL</summary><pre>{{ q.sql }}</pre></details></div>{% endfor %}</section>
+<section><h2>Data cleaning</h2><div class="glass"><table>{% for r in report %}<tr><th scope="row">{{ r.step }}</th><td>{{ "{:,}".format(r.value) }}</td></tr>{% endfor %}</table></div></section>
+</main>
+<script>
+const all=s=>document.querySelectorAll(s);
+all('[role=tab]').forEach(t=>t.onclick=()=>{all('[role=tab]').forEach(x=>x.setAttribute('aria-selected',x===t));all('.panel').forEach(p=>p.hidden=p.id!==t.getAttribute('aria-controls'))});
+all('.panel').forEach(p=>{const body=p.querySelector('tbody');
+p.querySelector('input').oninput=e=>[...body.rows].forEach(r=>r.hidden=!r.textContent.toLowerCase().includes(e.target.value.toLowerCase()));
+p.querySelectorAll('th button').forEach((b,i)=>{let dir=1;b.onclick=()=>{body.append(...[...body.rows].sort((x,y)=>dir*x.cells[i].textContent.localeCompare(y.cells[i].textContent,undefined,{numeric:true})));dir=-dir}})});
+if(window.Chart){
+Chart.defaults.color='#b4bedb';Chart.defaults.borderColor='rgba(255,255,255,.12)';
+const q={{ queries|tojson }};
+const draw=(id,type,i,label,extra)=>new Chart(document.getElementById(id),{type,data:{labels:q[i].rows.map(r=>r[label]),datasets:[{label:'Spend (USD)',data:q[i].rows.map(r=>r.total),backgroundColor:'#5eead4',borderColor:'#5eead4',tension:.3}]},options:{plugins:{legend:{display:false}},...extra}});
+draw('c0','bar',0,'category',{indexAxis:'y'});draw('c1','line',2,'month',{});
+all('[data-png]').forEach(b=>b.onclick=()=>{const a=document.createElement('a');a.href=document.getElementById(b.dataset.png).toDataURL();a.download=b.dataset.png+'.png';a.click()});
+}
+</script></body></html>
